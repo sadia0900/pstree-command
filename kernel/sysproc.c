@@ -110,3 +110,16 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
+uint64
+sys_getprocs(void)
+{
+  uint64 uaddr;
+  int max;
+
+  argaddr(0, &uaddr);
+  argint(1, &max);
+  if (uaddr == 0 || max <= 0)
+    return -1;
+  return getprocs(uaddr, max);
+}

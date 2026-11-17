@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "procinfo.h"
 
 struct cpu cpus[NCPU];
 
@@ -700,4 +701,49 @@ procdump(void)
     printk("%d %s %s", p->pid, state, p->name);
     printk("\n");
   }
+}
+
+// Return process table entries for active processes.
+int
+getprocs(uint64 uaddr, int max)
+{
+  struct proc *p;
+  struct proc *cur = myproc();
+  struct proc_info *kbuf;
+  int count = 0;
+
+  if (max <= 0)
+    return -1;
+  if (max > NPROC)
+    max = NPROC;
+
+  kbuf = (struct proc_info *)kalloc();
+  if (kbuf == 0)
+    return -1;
+
+  acquire(&wait_lock);
+  for (p = proc; p < &proc[NPROC] && count < max; p++) {
+    acquire(&p->lock);
+    if (p->state != UNUSED) {
+      kbuf[count].pid = p->pid;
+      kbuf[count].state = (int)p->state;
+      if (p->parent) {
+        kbuf[count].ppid = p->parent->pid;
+      } else {
+        kbuf[count].ppid = 0;
+      }
+      safestrcpy(kbuf[count].name, p->name, sizeof(kbuf[count].name));
+      count++;
+    }
+    release(&p->lock);
+  }
+  release(&wait_lock);
+
+  if (copyout(cur->pagetable, cur->sz, uaddr, (char *)kbuf, count * sizeof(struct proc_info)) < 0) {
+    kfree((void *)kbuf);
+    return -1;
+  }
+
+  kfree((void *)kbuf);
+  return count;
 }
