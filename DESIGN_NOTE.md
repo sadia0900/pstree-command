@@ -1,100 +1,102 @@
-# CS333: Operating Systems — Assignment 2 Design Note
-**National University of Sciences & Technology (NUST)**  
-**School of Electrical Engineering and Computer Science (SEECS)**  
-**Semester:** Fall 2026 | **Course:** CS333: Operating System (2+1)  
+# Assignment 2: Core Implementation — Design Note
+**Course:** CS333: Operating System (2+1) — Fall 2026  
+**Institution:** National University of Sciences & Technology (NUST), SEECS  
 **Instructor:** Asst Prof Mobeena Shahzad, LE Yusra  
 **Assigned Module:** Module 4 — `pstree` command  
 **Team (Group 4):**  
 - **Sadia Ahmad** (Reg No: 00000524254)  
 - **Sadia Halima** (Reg No: 00000506955)  
+**Submission Due Date:** 15th November, 2026  
+**Target CLO:** CLO-3: Display the Use of OS services in programs and APIs (BT Level P-4)  
 
 ---
 
-## 1. Executive Summary & Objective
+## 1. Module Overview & Core Requirements
 
-The objective of Module 4 is to implement a robust, safe `pstree` facility in the **xv6-riscv** operating system. The solution exposes a safe snapshot of process-table hierarchy through a new kernel system call (`getprocs`) and provides a user-space utility (`pstree`) that reconstructs and visualizes the process parent-child relationships as an indented tree with process states.
-
-### Core & Extension Requirements Addressed:
-1. **Parent-Child Hierarchy:** Reconstruct process relationships using Process IDs (PIDs), Parent Process IDs (PPIDs), and process names.
-2. **Filtering Inactive Slots:** Ignore `UNUSED` process-table slots to prevent ghost processes.
-3. **Consistent Root Policy:** Designate `init` (PID 1) / PPID 0 as the root of all user processes.
-4. **Missing-Parent & Orphan Policy:** Correctly detect and visualize orphaned processes that are reparented to `init` by xv6 upon parent termination, ensuring no active process is dropped.
-5. **Indentation & State Presentation:** Recursively indent descendants using tree-branch formatting (`  |-- `) and display each process's execution state (`SLEEPING`, `RUNNING`, `RUNNABLE`, `ZOMBIE`).
-6. **Automated Verification:** Comprehensive test suite (`test_pstree`) verifying multi-level hierarchies, parent-before-child termination (orphans), and system call boundary error handling.
+As specified in the course document for **Module 4: pstree command (Assignment 2 — Core requirement)**:
+1. **Parent-Child Relationships:** Display process hierarchy using **Process IDs (PIDs)**, **Parent Process IDs (PPIDs)**, and **process names**.
+2. **Consistent Root Policy:** Establish a universal root node (`init`, PID 1, PPID 0) from which all active user processes descend.
+3. **Missing-Parent Policy:** Detect and display any active process whose parent has terminated or cannot be traced to root.
+4. **Filter Inactive Slots:** Scan the kernel process table (`proc[NPROC]`) and strictly omit `UNUSED` entries to prevent ghost/stale records.
+5. **Testing Requirements:**
+   - Multi-level hierarchy test (Parent with multiple children and at least one grandchild).
+   - Behavior test when a parent exits before a child (orphaned process reparenting).
+   - Boundary and failure test (invalid system call parameters).
 
 ---
 
 ## 2. Architecture & How It Works
 
+The core functionality spans two layers: a kernel-space system call (`getprocs`) and a user-space utility (`pstree`).
+
 ```
-+-------------------------------------------------------------------+
-|                           USER SPACE                              |
-|                                                                   |
-|   $ pstree                   $ test_pstree                        |
-|      |                             |                              |
-|      +-------------+---------------+                              |
-|                    |                                              |
-|                    v                                              |
-|          getprocs(buf, max)                                       |
-+--------------------|----------------------------------------------+
-|                    | ecall (trap to supervisor mode)              |
-|                    v                                              |
-+-------------------------------------------------------------------+
-|                          KERNEL SPACE                             |
-|                                                                   |
-|   sys_getprocs()  [kernel/sysproc.c]                              |
-|      |                                                            |
-|      v                                                            |
-|   getprocs()      [kernel/proc.c]                                 |
-|      |                                                            |
-|      +--> kalloc() 1 page temporary buffer                        |
-|      +--> acquire(&wait_lock)                                     |
-|      |      \--> for each p in proc[NPROC]:                       |
-|      |             acquire(&p->lock)                              |
-|      |             if (p->state != UNUSED):                       |
-|      |                 record pid, ppid, state, name              |
-|      |             release(&p->lock)                              |
-|      +--> release(&wait_lock)                                     |
-|      +--> copyout(cur->pagetable, cur->sz, uaddr, kbuf, size)     |
-|      +--> kfree(kbuf)                                             |
-+-------------------------------------------------------------------+
++--------------------------------------------------------------------+
+|                            USER SPACE                              |
+|                                                                    |
+|    $ pstree                     $ test_pstree                      |
+|       |                               |                            |
+|       +---------------+---------------+                            |
+|                       |                                            |
+|                       v                                            |
+|              getprocs(buf, max)                                    |
++-----------------------|--------------------------------------------+
+|                       | ecall (trap to kernel)                     |
+|                       v                                            |
++--------------------------------------------------------------------+
+|                           KERNEL SPACE                             |
+|                                                                    |
+|    sys_getprocs()   [kernel/sysproc.c]                             |
+|       |                                                            |
+|       v                                                            |
+|    getprocs()       [kernel/proc.c]                                |
+|       |                                                            |
+|       +--> kalloc() 1 page temporary buffer                        |
+|       +--> acquire(&wait_lock)                                     |
+|       |      \--> for each p in proc[NPROC]:                       |
+|       |             acquire(&p->lock)                              |
+|       |             if (p->state != UNUSED):                       |
+|       |                 record pid, ppid, state, name              |
+|       |             release(&p->lock)                              |
+|       +--> release(&wait_lock)                                     |
+|       +--> copyout(cur->pagetable, cur->sz, uaddr, kbuf, len)      |
+|       +--> kfree(kbuf)                                             |
++--------------------------------------------------------------------+
 ```
 
-### 2.1 Locking & Race-Free Snapshot Acquisition
-In xv6, accessing process parent pointers (`p->parent`) and states (`p->state`) across the entire table could cause race conditions or deadlocks if lock acquisition ordering is violated.
-* **Lock Hierarchy:** According to xv6 conventions, `wait_lock` must **always** be acquired before acquiring any individual process's `p->lock`.
-* In `getprocs()`, the kernel first acquires `wait_lock`. This prevents other CPUs from calling `fork()`, `kexit()`, or `kwait()` while the parent-child relationships are being inspected.
-* For each process entry, `acquire(&p->lock)` protects `p->state`, `p->pid`, and `p->name`.
-* **Zero Locks During `copyout()`:** Spinlocks disable interrupts on the core. Holding spinlocks during user-space memory copies can lead to deadlocks if memory faults occur. Hence, `getprocs()` collects data into a temporary kernel page allocated via `kalloc()`, releases `wait_lock` and all process locks, and *then* executes `copyout()`, safely freeing the temporary buffer with `kfree()`.
+### 2.1 Locking & Race-Free Process Table Inspection
+* **xv6 Lock Hierarchy:** Under xv6 conventions, `wait_lock` must **always** be acquired before acquiring any individual process's `p->lock`.
+* In `getprocs()`, the kernel acquires `wait_lock` first. This locks the process tree structure against concurrent `fork()`, `kexit()`, or `kwait()` calls on other CPU cores while parent pointers are inspected.
+* Each process's `p->lock` is held only while reading `p->pid`, `p->name`, and `p->state`.
+* **Zero Spinlocks during `copyout()`:** Spinlocks disable CPU interrupts. Calling `copyout()` while holding spinlocks is dangerous and could trigger deadlocks on memory faults. Thus, data is gathered into a temporary page allocated with `kalloc()`, all locks are released, and `copyout()` is executed cleanly before `kfree()`.
 
-### 2.2 Root & Missing-Parent Policy
-* **Universal Root:** In xv6, the first user process is `init` (PID 1). Its parent pointer is null (`ppid == 0`). `pstree` starts tree rendering at PID 1.
-* **Orphan Handling:** When a process exits in xv6, `kexit()` invokes `reparent(p)`, which iterates over all active processes and re-assigns any abandoned children directly to `initproc` (`pp->parent = initproc`). Therefore, when a parent exits before its child, the orphan becomes a direct child of `init`.
-* **Missing-Parent Catchment:** If any active process in the table has a parent PID that does not exist in the active process table and cannot be traced to `init`, `pstree` maintains a `visited[]` table and displays it under a dedicated `[Orphaned / Missing-Parent Processes]` section, preventing any silently lost processes.
+### 2.2 Root and Orphan / Missing-Parent Policy
+* **Universal Root:** The first process created in xv6 is `init` (PID 1), whose parent pointer is null (`ppid == 0`). `pstree` starts tree rendering at `init`.
+* **Orphan Reparenting:** When a parent process terminates in xv6, `kexit()` invokes `reparent(p)`, which iterates through the process table and assigns any child processes to `initproc` (`pp->parent = initproc`). Therefore, when an intermediate parent exits before its child, the child is safely reparented to PID 1.
+* **Missing-Parent Catchment:** If a process has a PPID that is not present in the active table and cannot be traced to `init`, `pstree` flags it under `[Missing-Parent / Disconnected Processes]` so no active process is ever omitted.
 
 ---
 
-## 3. Files and Functions Modified
+## 3. Files and Functions Changed
 
-| File | Location | Changes Made |
+| File | Location | Changes & Functions Added |
 | :--- | :--- | :--- |
 | `kernel/procinfo.h` | **New file** | Defined `struct proc_info` containing `pid`, `ppid`, `state`, and `name[16]`. Shared across kernel and user space. |
-| `kernel/syscall.h` | Line 24 | Added `#define SYS_getprocs 23`. |
-| `kernel/syscall.c` | Lines 106, 131 | Added `extern uint64 sys_getprocs(void);` and registered `[SYS_getprocs] = sys_getprocs` in the system call table. |
-| `kernel/defs.h` | Line 107 | Added function prototype: `int getprocs(uint64, int);`. |
-| `kernel/sysproc.c` | End of file | Implemented `sys_getprocs(void)` wrapper: extracts `uaddr` and `max` using `argaddr()` and `argint()`, validates bounds, and delegates to `getprocs()`. |
-| `kernel/proc.c` | Top & End | Included `"procinfo.h"`. Implemented `getprocs(uint64 uaddr, int max)` with safe `wait_lock` and `p->lock` locking, `kalloc()` buffering, and `copyout()`. |
-| `user/user.h` | Lines 4, 29 | Added forward declaration `struct proc_info;` and prototype `int getprocs(struct proc_info *, int);`. |
-| `user/usys.pl` | End of file | Added `entry("getprocs");` to generate RISC-V assembly system call stub (`ecall`). |
-| `user/pstree.c` | **New file** | Implemented the `pstree` utility: calls `getprocs()`, parses the process hierarchy, renders recursive indentation (`  \|-- `), formats states, and handles orphans. |
-| `user/test_pstree.c` | **New file** | Implemented an automated test suite containing Test 1 (multi-level), Test 2 (orphan reparenting), and Test 3 (boundary conditions). |
+| `kernel/syscall.h` | Line 24 | Added system call number `#define SYS_getprocs 23`. |
+| `kernel/syscall.c` | Lines 106, 131 | Declared `extern uint64 sys_getprocs(void);` and registered `[SYS_getprocs] = sys_getprocs` in the syscall dispatch table. |
+| `kernel/defs.h` | Line 107 | Added kernel function prototype: `int getprocs(uint64, int);`. |
+| `kernel/sysproc.c` | End of file | Added `sys_getprocs(void)` wrapper to fetch and validate arguments via `argaddr()` and `argint()`. |
+| `kernel/proc.c` | Top & End | Included `"procinfo.h"`. Implemented `getprocs(uint64 uaddr, int max)` with safe `wait_lock`/`p->lock` hierarchy, `kalloc()` buffering, and `copyout()`. |
+| `user/user.h` | Lines 4, 29 | Added forward declaration `struct proc_info;` and user API prototype `int getprocs(struct proc_info *, int);`. |
+| `user/usys.pl` | End of file | Added `entry("getprocs");` to auto-generate the user-space RISC-V assembly `ecall` stub. |
+| `user/pstree.c` | **New file** | User command `pstree`: retrieves active processes, traverses parent-child relationships, implements root & missing-parent policies, and formats output with PIDs and names. |
+| `user/test_pstree.c` | **New file** | Automated test program covering: (1) multi-level parent-children-grandchild hierarchy, (2) parent exiting before child (orphan reparenting), and (3) boundary/error cases. |
 | `Makefile` | Lines 153-154 | Added `$U/_pstree\` and `$U/_test_pstree\` to `UPROGS`. |
 
 ---
 
-## 4. Key Code Snippets
+## 4. Code Snippets
 
-### 4.1 System Call Implementation (`kernel/proc.c`)
+### 4.1 Safe Process Table Snapshot System Call (`kernel/proc.c`)
 ```c
 // Return process table entries for active processes.
 int
@@ -143,30 +145,26 @@ getprocs(uint64 uaddr, int max)
 }
 ```
 
-### 4.2 Recursive Tree Formatter (`user/pstree.c`)
+### 4.2 Core Hierarchy Traversal (`user/pstree.c`)
 ```c
 static void
-print_subtree(int idx, int depth)
+print_process_hierarchy(int idx, int depth)
 {
   visited[idx] = 1;
 
-  // Print indentation prefix with tree branch connectors
-  for (int i = 0; i < depth; i++) {
-    if (i == depth - 1)
-      printf("  |-- ");
-    else
-      printf("  |   ");
+  for (int i = 0; i < depth; i++)
+    printf("  ");
+
+  if (depth == 0) {
+    printf("[Root] %s (PID: %d)\n", ptable[idx].name, ptable[idx].pid);
+  } else {
+    printf("-> %s (PID: %d, Parent PID: %d)\n",
+           ptable[idx].name, ptable[idx].pid, ptable[idx].ppid);
   }
 
-  printf("%s (PID: %d, State: %s)\n",
-         ptable[idx].name,
-         ptable[idx].pid,
-         get_statename(ptable[idx].state));
-
-  // Find and recursively print all children of this process
   for (int i = 0; i < nprocs; i++) {
     if (ptable[i].ppid == ptable[idx].pid && !visited[i]) {
-      print_subtree(i, depth + 1);
+      print_process_hierarchy(i, depth + 1);
     }
   }
 }
@@ -174,28 +172,24 @@ print_subtree(int idx, int depth)
 
 ---
 
-## 5. Verification & Test Execution Results
+## 5. Test Suite & Verification Results
 
-Build verification executed cleanly with:
-```bash
-make clean && make qemu
-```
+The implementation was built and tested in xv6 running under QEMU RISC-V (`make clean && make qemu`).
 
-### 5.1 Standalone `pstree` Execution
-Running `pstree` from the shell prompt:
-```
+### 5.1 Standalone `pstree` Command Output
+```text
 $ pstree
-=== xv6 Process Tree ===
-init (PID: 1, State: SLEEPING)
-  |-- sh (PID: 2, State: SLEEPING)
-  |     |-- pstree (PID: 3, State: RUNNING)
+=== xv6 Process Hierarchy (pstree) ===
+[Root] init (PID: 1)
+  -> sh (PID: 2, Parent PID: 1)
+    -> pstree (PID: 3, Parent PID: 2)
 ```
 
-### 5.2 Automated Test Suite (`test_pstree`) Output
-```
+### 5.2 Automated Test Program (`test_pstree`) Output
+```text
 $ test_pstree
 =================================================================
-      CS333 OS PROJECT - MODULE 4 (PSTREE) AUTOMATED TESTS       
+   CS333 ASSIGNMENT 2: MODULE 4 (PSTREE CORE) AUTOMATED TESTS    
 =================================================================
 
 =================================================================
@@ -205,29 +199,29 @@ Test 1: Multi-level Hierarchy (Parent -> 2 Children -> 1 Grandchild)
 -> Verified: Parent (PID 3) has Children (PID 4 and PID 5)
 
 [Live pstree output during multi-level hierarchy test]:
-=== xv6 Process Tree ===
-init (PID: 1, State: SLEEPING)
-  |-- sh (PID: 2, State: SLEEPING)
-  |     |-- test_pstree (PID: 3, State: SLEEPING)
-  |     |     |-- test_pstree (PID: 4, State: SLEEPING)
-  |     |     |     |-- test_pstree (PID: 6, State: SLEEPING)
-  |     |     |-- test_pstree (PID: 5, State: SLEEPING)
-  |     |     |-- pstree (PID: 7, State: RUNNING)
+=== xv6 Process Hierarchy (pstree) ===
+[Root] init (PID: 1)
+  -> sh (PID: 2, Parent PID: 1)
+    -> test_pstree (PID: 3, Parent PID: 2)
+      -> test_pstree (PID: 4, Parent PID: 3)
+        -> test_pstree (PID: 6, Parent PID: 4)
+      -> test_pstree (PID: 5, Parent PID: 3)
+      -> pstree (PID: 7, Parent PID: 3)
 
 >>> [TEST 1 PASSED]: Multi-level hierarchy verified successfully.
 
 =================================================================
 Test 2: Orphan Process Handling (Parent Exits Before Child)
 =================================================================
--> Verified: Orphan process (PID 9) reparented to init (PPID 1)
+-> Verified: Orphan process (PID 9) safely reparented to init (PPID 1)
 
 [Live pstree output during orphan test]:
-=== xv6 Process Tree ===
-init (PID: 1, State: SLEEPING)
-  |-- sh (PID: 2, State: SLEEPING)
-  |     |-- test_pstree (PID: 3, State: SLEEPING)
-  |     |     |-- pstree (PID: 10, State: RUNNING)
-  |-- test_pstree (PID: 9, State: SLEEPING)
+=== xv6 Process Hierarchy (pstree) ===
+[Root] init (PID: 1)
+  -> sh (PID: 2, Parent PID: 1)
+    -> test_pstree (PID: 3, Parent PID: 2)
+      -> pstree (PID: 10, Parent PID: 3)
+  -> test_pstree (PID: 9, Parent PID: 1)
 
 >>> [TEST 2 PASSED]: Orphan reparenting to init (PID 1) verified.
 
@@ -241,7 +235,7 @@ Test 3: System Call Boundary & Failure Cases (Invalid Inputs)
 >>> [TEST 3 PASSED]: System call boundary and error handling verified.
 
 =================================================================
-      ALL MODULE 4 (PSTREE) TEST CASES COMPLETED & PASSED!       
+   ALL ASSIGNMENT 2 CORE TEST CASES COMPLETED & PASSED!          
 =================================================================
 ```
 
@@ -249,30 +243,36 @@ Test 3: System Call Boundary & Failure Cases (Invalid Inputs)
 
 ## 6. Known Limitations
 
-1. **Snapshot Nature:** The process tree reflects an instantaneous snapshot captured at the moment `getprocs` was executed. High-frequency short-lived processes might exit between system call return and user-space formatting.
-2. **Fixed Table Capacity (`NPROC = 64`):** xv6 configures a maximum of 64 processes. The user-space buffer accommodates up to 64 items (fitting comfortably within a single 4096-byte page). If `NPROC` is increased in the future, dynamic sizing or multi-page buffers would be required.
-3. **Deep Recursion Limit:** In extreme, synthetic cases with dozens of nested child processes, stack depth in user space is bounded by the xv6 user stack page limit (1 page = 4 KB). Given `NPROC = 64`, maximum recursion depth is 64, requiring well under 2 KB of stack space.
+1. **Snapshot Timing:** `getprocs` captures an instantaneous snapshot of the process table. If a short-lived process terminates between the time `getprocs` returns and the time `pstree` prints, it will reflect the state at snapshot time.
+2. **Fixed Capacity:** The buffer size is bounded by xv6's `NPROC` constant (64 processes), which easily fits in a single 4096-byte page. Systems with larger process limits would require dynamic paging.
+3. **User Stack Depth:** Recursive traversal consumes stack frames. Since `NPROC = 64`, maximum recursion depth is 64, consuming well under 1.5 KB of the 4 KB user stack page.
 
 ---
 
-## 7. Submission Instructions for NUST LMS
+## 7. Submission Checklist & Run Instructions
 
-1. **Run Clean & Create Source Archive:**
+### 7.1 How to Build & Run
+1. Unzip `xv6_Group4_Module4.zip`.
+2. In the extracted directory, build and launch xv6:
    ```bash
-   cd ~/xv6-riscv
    make clean
-   cd ..
-   zip -r xv6_Group4_Module4_Assignment2.zip xv6-riscv/ -x "*.git*"
+   make qemu
    ```
-2. **Export this Design Note as PDF:**
-   Convert this document into `Design_Note_Group4.pdf`.
-3. **Upload both files to NUST LMS** prior to the deadline.
+3. Run the core user command:
+   ```bash
+   $ pstree
+   ```
+4. Run the automated test suite:
+   ```bash
+   $ test_pstree
+   ```
+5. Exit QEMU by pressing `Ctrl-A` then `x`.
 
 ---
 
 ## 8. Contribution Statement
 
-| Team Member | Registration No | Responsibilities & Contribution |
+| Team Member | Registration No | Specific Tasks & Contribution |
 | :--- | :--- | :--- |
-| **Sadia Ahmad** | 00000524254 | Designed the `struct proc_info` interface, implemented kernel system call `getprocs` and `sys_getprocs`, implemented synchronization with `wait_lock` and process spinlocks, wrote the `pstree` recursive tree formatting and missing-parent detection logic. |
-| **Sadia Halima** | 00000506955 | Designed and implemented the automated test suite `user/test_pstree.c` (multi-level hierarchy, intermediate parent exit reparenting, and boundary/failure checks), validated QEMU test outputs, and co-authored the Design Note and documentation. |
+| **Sadia Ahmad** | 00000524254 | Designed `struct proc_info`, implemented the kernel system call `getprocs` and `sys_getprocs`, implemented spinlock and wait lock hierarchy in `proc.c`, authored user-space `pstree.c` core hierarchy traversal and missing-parent detection. |
+| **Sadia Halima** | 00000506955 | Designed and implemented `user/test_pstree.c` covering multi-level processes, intermediate parent termination (orphan reparenting), and boundary/failure cases; verified QEMU build and co-authored this Design Note. |

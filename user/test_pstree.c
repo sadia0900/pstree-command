@@ -17,7 +17,7 @@ find_proc_by_pid(int n, int target_pid)
   return -1;
 }
 
-// Helper to run pstree utility and display the current live tree
+// Helper to execute pstree and display live relationships
 static void
 display_pstree(void)
 {
@@ -42,7 +42,7 @@ test_multilevel(void)
   printf("Test 1: Multi-level Hierarchy (Parent -> 2 Children -> 1 Grandchild)\n");
   printf("=================================================================\n");
 
-  int p2c[2]; // Pipe from parent to children to keep them alive
+  int p2c[2]; // Pipe from parent to children to hold processes active
   if (pipe(p2c) < 0) {
     printf("Pipe creation failed\n");
     exit(1);
@@ -89,7 +89,7 @@ test_multilevel(void)
     exit(0);
   }
 
-  // Allow children and grandchild to settle into sleep
+  // Allow children and grandchild to settle into sleep state
   pause(2);
 
   // Inspect the process table
@@ -194,13 +194,11 @@ test_orphan(void)
     exit(1);
   }
 
-  // Look for any active process whose original parent was intermediate_pid
-  // In xv6, reparent(p) must have reparented it to init (PID 1).
+  // In xv6, reparent(p) assigns abandoned children to init (PID 1).
   int orphan_found = 0;
   for (int i = 0; i < n; i++) {
-    // If it was reparented to 1 and is named after the test executable
     if (ptable[i].ppid == 1 && strcmp(ptable[i].name, "test_pstree") == 0 && ptable[i].pid != getpid()) {
-      printf("-> Verified: Orphan process (PID %d) reparented to init (PPID %d)\n",
+      printf("-> Verified: Orphan process (PID %d) safely reparented to init (PPID %d)\n",
              ptable[i].pid, ptable[i].ppid);
       orphan_found = 1;
       break;
@@ -262,7 +260,7 @@ int
 main(int argc, char *argv[])
 {
   printf("=================================================================\n");
-  printf("      CS333 OS PROJECT - MODULE 4 (PSTREE) AUTOMATED TESTS       \n");
+  printf("   CS333 ASSIGNMENT 2: MODULE 4 (PSTREE CORE) AUTOMATED TESTS    \n");
   printf("=================================================================\n");
 
   test_multilevel();
@@ -270,7 +268,7 @@ main(int argc, char *argv[])
   test_boundary();
 
   printf("\n=================================================================\n");
-  printf("      ALL MODULE 4 (PSTREE) TEST CASES COMPLETED & PASSED!       \n");
+  printf("   ALL ASSIGNMENT 2 CORE TEST CASES COMPLETED & PASSED!          \n");
   printf("=================================================================\n");
   exit(0);
 }
