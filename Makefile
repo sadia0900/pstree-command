@@ -153,6 +153,7 @@ UPROGS=\
 	$U/_hello\
 	$U/_pstree\
 	$U/_test_pstree\
+	$U/_bench_pstree\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)

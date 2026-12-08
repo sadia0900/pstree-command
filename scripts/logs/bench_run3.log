@@ -1,0 +1,17 @@
+
+xv6 kernel is booting
+
+init: starting sh
+$ bench_pstree 30000
+BENCH_START iters=30000
+SCALE_DATA,extra=0,active=3,iters=30000,ticks_snap=30,ticks_full=31,total_copied=90000,total_nodes=90000,sleep=2,run=1,runble=0,zomb=0
+SCALE_DATA,extra=8,active=11,iters=30000,ticks_snap=40,ticks_full=38,total_copied=330000,total_nodes=330000,sleep=10,run=1,runble=0,zomb=0
+SCALE_DATA,extra=16,active=19,iters=30000,ticks_snap=31,ticks_full=39,total_copied=570000,total_nodes=570000,sleep=18,run=1,runble=0,zomb=0
+SCALE_DATA,extra=32,active=35,iters=30000,ticks_snap=34,ticks_full=34,total_copied=1050000,total_nodes=1050000,sleep=34,run=1,runble=0,zomb=0
+SCALE_DATA,extra=48,active=51,iters=30000,ticks_snap=32,ticks_full=39,total_copied=1530000,total_nodes=1530000,sleep=50,run=1,runble=0,zomb=0
+TOPO_DATA,name=Baseline,active=3,max_depth=2,sleep=2,run=1,ticks_5k=5
+TOPO_DATA,name=DeepChain_6,active=8,max_depth=7,sleep=7,run=1,ticks_5k=5
+TOPO_DATA,name=WideFan_24,active=27,max_depth=3,sleep=26,run=1,ticks_5k=5
+TOPO_DATA,name=Mixed_32,active=35,max_depth=6,sleep=34,run=1,ticks_5k=5
+BENCH_DONE
+$ 

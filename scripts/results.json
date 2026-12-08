@@ -1,0 +1,314 @@
+[
+  {
+    "run": 1,
+    "scaling": [
+      {
+        "extra": 0,
+        "active": 3,
+        "iters": 30000,
+        "ticks_snap": 29,
+        "ticks_full": 29,
+        "total_copied": 90000,
+        "total_nodes": 90000,
+        "sleep": 2,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 8,
+        "active": 11,
+        "iters": 30000,
+        "ticks_snap": 35,
+        "ticks_full": 41,
+        "total_copied": 330000,
+        "total_nodes": 330000,
+        "sleep": 10,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 16,
+        "active": 19,
+        "iters": 30000,
+        "ticks_snap": 33,
+        "ticks_full": 48,
+        "total_copied": 570000,
+        "total_nodes": 570000,
+        "sleep": 18,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 32,
+        "active": 35,
+        "iters": 30000,
+        "ticks_snap": 39,
+        "ticks_full": 35,
+        "total_copied": 1050000,
+        "total_nodes": 1050000,
+        "sleep": 34,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 48,
+        "active": 51,
+        "iters": 30000,
+        "ticks_snap": 32,
+        "ticks_full": 39,
+        "total_copied": 1530000,
+        "total_nodes": 1530000,
+        "sleep": 50,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      }
+    ],
+    "topology": [
+      {
+        "name": "Baseline",
+        "active": 3,
+        "max_depth": 2,
+        "sleep": 2,
+        "run": 1,
+        "ticks_5k": 5
+      },
+      {
+        "name": "DeepChain_6",
+        "active": 8,
+        "max_depth": 7,
+        "sleep": 7,
+        "run": 1,
+        "ticks_5k": 5
+      },
+      {
+        "name": "WideFan_24",
+        "active": 27,
+        "max_depth": 3,
+        "sleep": 26,
+        "run": 1,
+        "ticks_5k": 6
+      },
+      {
+        "name": "Mixed_32",
+        "active": 35,
+        "max_depth": 6,
+        "sleep": 34,
+        "run": 1,
+        "ticks_5k": 5
+      }
+    ]
+  },
+  {
+    "run": 2,
+    "scaling": [
+      {
+        "extra": 0,
+        "active": 3,
+        "iters": 30000,
+        "ticks_snap": 30,
+        "ticks_full": 30,
+        "total_copied": 90000,
+        "total_nodes": 90000,
+        "sleep": 2,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 8,
+        "active": 11,
+        "iters": 30000,
+        "ticks_snap": 35,
+        "ticks_full": 37,
+        "total_copied": 330000,
+        "total_nodes": 330000,
+        "sleep": 10,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 16,
+        "active": 19,
+        "iters": 30000,
+        "ticks_snap": 31,
+        "ticks_full": 31,
+        "total_copied": 570000,
+        "total_nodes": 570000,
+        "sleep": 18,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 32,
+        "active": 35,
+        "iters": 30000,
+        "ticks_snap": 32,
+        "ticks_full": 34,
+        "total_copied": 1050000,
+        "total_nodes": 1050000,
+        "sleep": 34,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 48,
+        "active": 51,
+        "iters": 30000,
+        "ticks_snap": 32,
+        "ticks_full": 38,
+        "total_copied": 1530000,
+        "total_nodes": 1530000,
+        "sleep": 50,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      }
+    ],
+    "topology": [
+      {
+        "name": "Baseline",
+        "active": 3,
+        "max_depth": 2,
+        "sleep": 2,
+        "run": 1,
+        "ticks_5k": 5
+      },
+      {
+        "name": "DeepChain_6",
+        "active": 8,
+        "max_depth": 7,
+        "sleep": 7,
+        "run": 1,
+        "ticks_5k": 5
+      },
+      {
+        "name": "WideFan_24",
+        "active": 27,
+        "max_depth": 3,
+        "sleep": 26,
+        "run": 1,
+        "ticks_5k": 6
+      },
+      {
+        "name": "Mixed_32",
+        "active": 35,
+        "max_depth": 6,
+        "sleep": 34,
+        "run": 1,
+        "ticks_5k": 5
+      }
+    ]
+  },
+  {
+    "run": 3,
+    "scaling": [
+      {
+        "extra": 0,
+        "active": 3,
+        "iters": 30000,
+        "ticks_snap": 30,
+        "ticks_full": 31,
+        "total_copied": 90000,
+        "total_nodes": 90000,
+        "sleep": 2,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 8,
+        "active": 11,
+        "iters": 30000,
+        "ticks_snap": 40,
+        "ticks_full": 38,
+        "total_copied": 330000,
+        "total_nodes": 330000,
+        "sleep": 10,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 16,
+        "active": 19,
+        "iters": 30000,
+        "ticks_snap": 31,
+        "ticks_full": 39,
+        "total_copied": 570000,
+        "total_nodes": 570000,
+        "sleep": 18,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 32,
+        "active": 35,
+        "iters": 30000,
+        "ticks_snap": 34,
+        "ticks_full": 34,
+        "total_copied": 1050000,
+        "total_nodes": 1050000,
+        "sleep": 34,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      },
+      {
+        "extra": 48,
+        "active": 51,
+        "iters": 30000,
+        "ticks_snap": 32,
+        "ticks_full": 39,
+        "total_copied": 1530000,
+        "total_nodes": 1530000,
+        "sleep": 50,
+        "run": 1,
+        "runble": 0,
+        "zomb": 0
+      }
+    ],
+    "topology": [
+      {
+        "name": "Baseline",
+        "active": 3,
+        "max_depth": 2,
+        "sleep": 2,
+        "run": 1,
+        "ticks_5k": 5
+      },
+      {
+        "name": "DeepChain_6",
+        "active": 8,
+        "max_depth": 7,
+        "sleep": 7,
+        "run": 1,
+        "ticks_5k": 5
+      },
+      {
+        "name": "WideFan_24",
+        "active": 27,
+        "max_depth": 3,
+        "sleep": 26,
+        "run": 1,
+        "ticks_5k": 5
+      },
+      {
+        "name": "Mixed_32",
+        "active": 35,
+        "max_depth": 6,
+        "sleep": 34,
+        "run": 1,
+        "ticks_5k": 5
+      }
+    ]
+  }
+]

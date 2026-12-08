@@ -1,0 +1,106 @@
+
+xv6 kernel is booting
+
+init: starting sh
+$ pstree
+=== xv6 Process Hierarchy (pstree) ===
+init (PID: 1) [SLEEPING]
+`-- sh (PID: 2, PPID: 1) [SLEEPING]
+    `-- pstree (PID: 3, PPID: 2) [RUNNING]
+-----------------------------------------------------------------
+Summary: 3 active | SLEEPING: 2 | RUNNABLE: 0 | RUNNING: 1 | ZOMBIE: 0 | USED: 0 | MaxDepth: 2
+$ test_pstree
+=================================================================
+  CS333 PROJECT: MODULE 4 (PSTREE EXTENSION) VERIFICATION SUITE  
+=================================================================
+
+=================================================================
+TC1: Multi-level Indented Hierarchy (4 Levels + Siblings)
+=================================================================
+Verified Chain: Parent(4) -> Child1(5) -> Grandchild(7) -> GreatGrandchild(8), Sibling Child2(6)
+
+[Live pstree output during TC1]:
+=== xv6 Process Hierarchy (pstree) ===
+init (PID: 1) [SLEEPING]
+`-- sh (PID: 2, PPID: 1) [SLEEPING]
+    `-- test_pstree (PID: 4, PPID: 2) [SLEEPING]
+        |-- test_pstree (PID: 5, PPID: 4) [SLEEPING]
+        |   `-- test_pstree (PID: 7, PPID: 5) [SLEEPING]
+        |       `-- test_pstree (PID: 8, PPID: 7) [SLEEPING]
+        |-- test_pstree (PID: 6, PPID: 4) [SLEEPING]
+        `-- pstree (PID: 9, PPID: 4) [RUNNING]
+-----------------------------------------------------------------
+Summary: 8 active | SLEEPING: 7 | RUNNABLE: 0 | RUNNING: 1 | ZOMBIE: 0 | USED: 0 | MaxDepth: 5
+
+>>> [TC1 PASSED]: 4-level hierarchy and sibling indentation verified.
+
+=================================================================
+TC2: Process State Reporting (SLEEPING, RUNNABLE, RUNNING, ZOMBIE)
+=================================================================
+Verified States: Sleeper(10)=SLEEPING, Zombie(11)=ZOMBIE, RUNNABLE=3, RUNNING=1
+
+[Live pstree output during TC2]:
+=== xv6 Process Hierarchy (pstree) ===
+init (PID: 1) [SLEEPING]
+`-- sh (PID: 2, PPID: 1) [SLEEPING]
+    `-- test_pstree (PID: 4, PPID: 2) [SLEEPING]
+        |-- test_pstree (PID: 10, PPID: 4) [SLEEPING]
+        |-- test_pstree (PID: 11, PPID: 4) [ZOMBIE]
+        |-- test_pstree (PID: 12, PPID: 4) [RUNNABLE]
+        |-- test_pstree (PID: 13, PPID: 4) [RUNNABLE]
+        |-- test_pstree (PID: 14, PPID: 4) [RUNNABLE]
+        `-- pstree (PID: 15, PPID: 4) [RUNNING]
+-----------------------------------------------------------------
+Summary: 9 active | SLEEPING: 4 | RUNNABLE: 3 | RUNNING: 1 | ZOMBIE: 1 | USED: 0 | MaxDepth: 3
+
+>>> [TC2 PASSED]: All 4 active process states verified cleanly.
+
+=================================================================
+TC3: Reproducible Orphan Case (Parent Exits Before Child)
+=================================================================
+Verified Orphan: PID 17 originally under 16 -> reparented to init (PPID 1) [SLEEPING]
+
+[Live pstree output during TC3]:
+=== xv6 Process Hierarchy (pstree) ===
+init (PID: 1) [SLEEPING]
+|-- sh (PID: 2, PPID: 1) [SLEEPING]
+|   `-- test_pstree (PID: 4, PPID: 2) [SLEEPING]
+|       `-- pstree (PID: 18, PPID: 4) [RUNNING]
+`-- test_pstree (PID: 17, PPID: 1) [SLEEPING]
+-----------------------------------------------------------------
+Summary: 5 active | SLEEPING: 4 | RUNNABLE: 0 | RUNNING: 1 | ZOMBIE: 0 | USED: 0 | MaxDepth: 3
+
+>>> [TC3 PASSED]: Orphan reparenting and tree presentation verified.
+
+=================================================================
+TC4: Subtree Filtering & Bounded Buffer Truncation
+=================================================================
+[Live pstree 4 output]:
+=== xv6 Process Subtree (Root PID: 4) ===
+test_pstree (PID: 4) [SLEEPING]
+`-- pstree (PID: 19, PPID: 4) [RUNNING]
+-----------------------------------------------------------------
+Summary: 2 active | SLEEPING: 1 | RUNNABLE: 0 | RUNNING: 1 | ZOMBIE: 0 | USED: 0 | MaxDepth: 1
+Verified: getprocs(ptable, 2) safely truncated result to 2 entries.
+
+>>> [TC4 PASSED]: Subtree selection and truncation boundary verified.
+
+=================================================================
+TC5: Boundary & Failure Cases (Invalid Inputs / Error Paths)
+=================================================================
+-> Verified: getprocs(NULL, 64) returned -1
+-> Verified: getprocs(ptable, -1) returned -1
+-> Verified: getprocs(ptable, 0) returned -1
+-> Verified: getprocs(invalid_user_addr, 8) safely returned -1
+pstree: pid 99999 not found
+-> Verified: pstree 99999 exited cleanly with status 1
+pstree: invalid pid '-bad'
+Usage: pstree [pid]
+-> Verified: pstree -bad exited cleanly with status 1
+
+>>> [TC5 PASSED]: All boundary & invalid-input failure cases verified.
+
+=================================================================
+  ALL 5 PROJECT EXTENSION TEST CASES PASSED!                     
+=================================================================
+$ 
